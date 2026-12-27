@@ -43,6 +43,7 @@ if(window.L){
   map.on('click',e=>{
     const p=[e.latlng.lat,e.latlng.lng];
     if(busy)return;
+    cancelPending();
     if(picking){clearChoices();pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
     else addPoint(p);
   });
@@ -85,9 +86,34 @@ function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({
 $('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
 $('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
 $('undo').onclick=()=>{if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
-$('clear').onclick=()=>{clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
+$('clear').onclick=()=>{cancelPending();clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
 $('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
-$('locate').onclick=()=>{if(map&&!busy){clearChoices();pts=[];hist=[];setStart(null);draw();map.locate({setView:true,maxZoom:15})}};
+let pending=null;
+function cancelPending(){if(pending){pending.marker.remove();pending=null}$('confirm').hidden=true}
+$('here').onclick=()=>{
+  if(!map||busy)return;
+  cancelPending();picking=false;
+  const no=()=>say('Position indisponible : autorisez la localisation ou choisissez un départ sur la carte.');
+  if(!navigator.geolocation)return no();
+  say('Localisation en cours…');
+  navigator.geolocation.getCurrentPosition(g=>{
+    if(busy)return;
+    cancelPending();
+    const p=[g.coords.latitude,g.coords.longitude];
+    pending={p,marker:L.circleMarker(p,{radius:9,color:'#000',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(map)};
+    map.setView(p,15);
+    $('where').textContent='Votre position (précision d’environ '+Math.round(g.coords.accuracy)+' m)';
+    $('confirm').hidden=false;
+    say('Vérifiez le point sur la carte, puis validez.');
+  },no,{enableHighAccuracy:true,timeout:10000});
+};
+$('cancel').onclick=()=>{cancelPending();say('Position non retenue.')};
+$('ok').onclick=()=>{
+  if(!pending||busy)return;
+  const p=pending.p;
+  cancelPending();clearChoices();pts=[p];hist=[];setStart(p);draw();
+  say('Départ validé. Touchez « Aléatoire », « Proposer 3 parcours » ou tracez sur la carte.');
+};
 $('pick').onclick=()=>{picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
 $('gpx').onclick=()=>{
   if(pts.length<2)return alert('Posez au moins deux points.');
@@ -164,6 +190,7 @@ async function makeLoops(from,count){
 }
 function loops(count){
   if(!map||busy)return;
+  cancelPending();
   const from=start||pts[0];
   if(from){setStart(from);return makeLoops(from,count)}
   const fallback=()=>say('Position indisponible : choisissez un départ sur la carte, puis relancez.');

@@ -26,13 +26,16 @@
 <button class="main" id="gen">Aléatoire</button>
 <button id="three">Proposer 3 parcours</button></div>
 <div class="row"><button id="pick">Choisir un départ sur la carte</button>
+<button id="here">Partir de ma position</button>
 <label><input id="snap" type="checkbox" checked> Suivre les routes en traçant</label></div>
+<div class="row" id="confirm" hidden><span id="where"></span>
+<button class="main" id="ok">Valider ce départ</button><button id="cancel">Annuler</button></div>
 <div class="row" id="choices"></div>
 <p id="msg" role="status">Ou touchez la carte pour tracer vous-même votre parcours.</p>
 <div id="map"></div>
 <p class="stats" id="stats"></p>
 <div class="row">
-<button id="undo">Retirer le dernier point</button><button id="loop">Revenir au départ</button><button id="clear">Effacer</button><button id="locate">Ma position</button>
+<button id="undo">Retirer le dernier point</button><button id="loop">Revenir au départ</button><button id="clear">Effacer</button>
 </div>
 <div class="row"><input id="rname" placeholder="Nom du parcours"><button class="main" id="saveR">Enregistrer</button><button id="gpx">Exporter en GPX</button></div>
 <h2>Mes parcours</h2><ul id="routes"></ul>
