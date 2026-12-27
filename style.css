@@ -31,3 +31,6 @@ button.main:hover{background:#000}
 #map{border-color:var(--line)}
 .stats{border:0}
 h2{margin-top:56px}
+
+/* Cadre de la carte */
+#map{margin:20px 11px;border:1px solid #000;box-shadow:0 0 0 10px #fff,0 0 0 11px #000}
