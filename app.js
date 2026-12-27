@@ -26,7 +26,7 @@ function draw(){
   $('stats').textContent=d.toFixed(2).replace('.',',')+' km, environ '+hm(v>0?d/v*60:0);
   if(!map)return;
   line.setLatLngs(pts);dots.clearLayers();
-  (pts.length>60?pts.slice(0,1):pts).forEach((p,i)=>L.circleMarker(p,{radius:6,color:'#000',fillColor:i?'#000':'#fff',fillOpacity:1}).addTo(dots));
+  (pts.length>60?[pts[0],pts[pts.length-1]]:pts).forEach((p,i)=>L.circleMarker(p,{radius:6,color:'#000',fillColor:i?'#000':'#fff',fillOpacity:1}).addTo(dots));
 }
 if(window.L){
   map=L.map('map').setView([46.6,2.4],6);
@@ -43,6 +43,7 @@ if(window.L){
   map.on('click',e=>{
     const p=[e.latlng.lat,e.latlng.lng];
     if(busy)return;
+    if(goal){goalClick(p);return}
     cancelPending();
     if(picking){clearChoices();pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
     else addPoint(p);
@@ -85,11 +86,32 @@ $('add').onclick=()=>{
 function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({name,...data});write(key,a);refresh()}
 $('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
 $('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
-$('undo').onclick=()=>{if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
+$('undo').onclick=()=>{cancelPending();if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
 $('clear').onclick=()=>{cancelPending();clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
 $('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
-let pending=null;
-function cancelPending(){if(pending){pending.marker.remove();pending=null}$('confirm').hidden=true}
+let pending=null,goal=null;
+async function goalClick(p){
+  if(!goal.a){
+    goal.a=p;clearChoices();pts=[p];hist=[];setStart(p);draw();
+    say('Départ placé. Touchez maintenant l’arrivée.');return;
+  }
+  const a=goal.a;busy=true;say('Calcul de l’itinéraire…');
+  try{
+    const r=await route([a,p],$('sport').value);
+    if(goal){
+      pts=r.geometry.coordinates.map(q=>[q[1],q[0]]);hist=[1];goal=null;draw();map.fitBounds(line.getBounds());
+      say((r.fallback?'Profil vélo polyvalent utilisé. ':'')+'Itinéraire du départ à l’arrivée créé.');
+    }
+  }catch(e){say('Itinéraire introuvable : touchez une autre arrivée.')}
+  await wait(1100);busy=false;
+}
+$('goal').onclick=()=>{
+  if(!map||busy)return;
+  cancelPending();picking=false;
+  goal={a:pts.length===1?pts[0]:null};
+  say(goal.a?'Touchez l’arrivée sur la carte.':'Touchez le départ sur la carte.');
+};
+function cancelPending(){goal=null;if(pending){pending.marker.remove();pending=null}$('confirm').hidden=true}
 $('here').onclick=()=>{
   if(!map||busy)return;
   cancelPending();picking=false;
@@ -114,7 +136,7 @@ $('ok').onclick=()=>{
   cancelPending();clearChoices();pts=[p];hist=[];setStart(p);draw();
   say('Départ validé. Touchez « Aléatoire », « Proposer 3 parcours » ou tracez sur la carte.');
 };
-$('pick').onclick=()=>{picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
+$('pick').onclick=()=>{cancelPending();picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
 $('gpx').onclick=()=>{
   if(pts.length<2)return alert('Posez au moins deux points.');
   const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Cami" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')+'</trkseg></trk></gpx>';
