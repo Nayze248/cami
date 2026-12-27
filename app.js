@@ -5,7 +5,6 @@ function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert
 let pts=[],blocks=[],map,line,dots,start=null,picking=false,hist=[],busy=false;
 function setStart(p){
   start=p;picking=false;
-  $('gen').textContent=p?'Créer depuis le départ choisi':'Créer depuis ma position';
 }
 async function addPoint(p){
   if(busy)return;
@@ -43,7 +42,8 @@ if(window.L){
   dots=L.layerGroup().addTo(map);
   map.on('click',e=>{
     const p=[e.latlng.lat,e.latlng.lng];
-    if(picking){pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
+    if(busy)return;
+    if(picking){clearChoices();pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
     else addPoint(p);
   });
 }else $('map').textContent='Carte indisponible : vérifiez votre connexion internet.';
@@ -60,7 +60,7 @@ function list(el,key,label,load){
   });
 }
 function refresh(){
-  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
+  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
   list($('sessions'),'sessions',s=>s.name+', '+hm(s.blocks.reduce((t,b)=>t+b.m,0)),s=>{blocks=s.blocks.slice();$('tname').value=s.name;drawT()});
 }
 function drawT(){
@@ -85,9 +85,9 @@ function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({
 $('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
 $('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
 $('undo').onclick=()=>{if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
-$('clear').onclick=()=>{pts=[];hist=[];setStart(null);say('');draw()};
+$('clear').onclick=()=>{clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
 $('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
-$('locate').onclick=()=>{if(map){setStart(null);map.locate({setView:true,maxZoom:15})}};
+$('locate').onclick=()=>{if(map&&!busy){clearChoices();pts=[];hist=[];setStart(null);draw();map.locate({setView:true,maxZoom:15})}};
 $('pick').onclick=()=>{picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
 $('gpx').onclick=()=>{
   if(pts.length<2)return alert('Posez au moins deux points.');
@@ -115,38 +115,64 @@ async function route(w,sport){
   try{return await get(wanted)}
   catch(e){if(wanted==='fastbike')throw e;const r=await get('trekking');r.fallback=true;return r}
 }
-async function makeLoop(start){
-  const target=(+$('lkm').value)*1000+(+$('lm').value);
-  if(!(target>=500&&target<=200000)){say('Choisissez une distance entre 500 m et 200 km.');return}
-  const profile=$('sport').value;
-  $('gen').disabled=true;say('Recherche d’une boucle…');
-  let best=null,r=target/(2*Math.PI*1.3),angle=Math.random()*2*Math.PI;
+let choices=[],origin=null;
+function clearChoices(){choices=[];origin=null;$('choices').textContent=''}
+function showChoice(i){
+  pts=choices[i].pts.slice();hist=[1];draw();map.fitBounds(line.getBounds());
+  [...$('choices').children].forEach((b,j)=>{b.classList.toggle('on',i===j);b.setAttribute('aria-pressed',i===j)});
+}
+function addChoice(c){
+  choices.push(c);
+  const i=choices.length-1,b=document.createElement('button');
+  b.textContent='Parcours '+(i+1)+' · '+(c.distance/1000).toFixed(2).replace('.',',')+' km';
+  b.onclick=()=>{if(!busy)showChoice(i)};$('choices').append(b);
+}
+async function findLoop(from,target,sport,angle){
+  let best=null,r=target/(2*Math.PI*1.3);
   for(let i=0;i<6;i++){
     try{
-      const c=dest(start,r,angle);
-      const w=[start,...[.5,1,1.5].map(k=>dest(c,r,angle+Math.PI+k*Math.PI)),start];
-      const res=await route(w,profile),err=Math.abs(res.distance-target);
+      const c=dest(from,r,angle);
+      const w=[from,...[.5,1,1.5].map(k=>dest(c,r,angle+Math.PI+k*Math.PI)),from];
+      const res=await route(w,sport),err=Math.abs(res.distance-target);
       if(!best||err<best.err)best={err,res};
-      if(err<target*.03)break;
+      if(err<target*.03){await wait(1100);break}
       r*=Math.min(1.6,Math.max(.6,target/res.distance));
     }catch(e){angle+=1}
     await wait(1100);
   }
-  $('gen').disabled=false;
-  if(!best){say('Aucune boucle trouvée. Vérifiez la connexion puis réessayez.');return}
-  pts=best.res.geometry.coordinates.map(q=>[q[1],q[0]]);hist=[1];
-  draw();map.fitBounds(line.getBounds());
-  const diff=Math.round(best.res.distance-target);
-  say((best.res.fallback?'Profil vélo polyvalent utilisé. ':'')+'Boucle créée ('+(diff>0?'+':'')+diff+' m par rapport à votre demande). Relancez pour une autre proposition.');
+  return best&&best.res;
 }
-$('gen').onclick=()=>{
+async function makeLoops(from,count){
+  const target=(+$('lkm').value)*1000+(+$('lm').value),sport=$('sport').value;
+  if(!(target>=500&&target<=200000)){say('Choisissez une distance entre 500 m et 200 km.');return}
+  const key=[from[0].toFixed(3),from[1].toFixed(3),target,sport].join();
+  if(key!==origin){clearChoices();origin=key}
+  busy=true;$('gen').disabled=$('three').disabled=true;
+  const first=choices.length,base=Math.random()*2*Math.PI;
+  let found=0,fallback=false;
+  for(let n=0;n<count;n++){
+    say(count>1?'Recherche du parcours '+(n+1)+' sur '+count+'…':'Recherche d’un parcours…');
+    const res=await findLoop(from,target,sport,base+n*2*Math.PI/count);
+    if(!res)continue;
+    found++;fallback=fallback||res.fallback;
+    addChoice({pts:res.geometry.coordinates.map(q=>[q[1],q[0]]),distance:res.distance});
+  }
+  busy=false;$('gen').disabled=$('three').disabled=false;
+  if(!found){say('Aucune boucle trouvée. Vérifiez la connexion puis réessayez.');return}
+  showChoice(first);
+  say((fallback?'Profil vélo polyvalent utilisé. ':'')+(count>1?'Touchez un parcours pour l’afficher.':'Nouveau parcours affiché. Touchez à nouveau « Aléatoire » pour un autre.'));
+}
+function loops(count){
   if(!map||busy)return;
-  if(start)return makeLoop(start);
-  const fallback=()=>pts.length?makeLoop(pts[0]):say('Position indisponible : touchez la carte à votre point de départ, puis relancez.');
+  const from=start||pts[0];
+  if(from){setStart(from);return makeLoops(from,count)}
+  const fallback=()=>say('Position indisponible : choisissez un départ sur la carte, puis relancez.');
   if(!navigator.geolocation)return fallback();
   say('Localisation en cours…');
-  navigator.geolocation.getCurrentPosition(g=>makeLoop([g.coords.latitude,g.coords.longitude]),fallback,{enableHighAccuracy:true,timeout:10000});
-};
+  navigator.geolocation.getCurrentPosition(g=>{if(!busy)makeLoops([g.coords.latitude,g.coords.longitude],count)},fallback,{enableHighAccuracy:true,timeout:10000});
+}
+$('gen').onclick=()=>loops(1);
+$('three').onclick=()=>loops(3);
 $('speed').oninput=draw;
 $('sport').onchange=()=>{$('speed').value={run:10,road:25,gravel:20,mtb:15}[$('sport').value];draw()};
 function tab(t){$('route').hidden=t;$('train').hidden=!t;$('tabR').classList.toggle('on',!t);$('tabT').classList.toggle('on',t);if(!t&&map)map.invalidateSize()}

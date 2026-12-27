@@ -23,9 +23,11 @@
 <div class="row"><span>Boucle de</span>
 <label><input id="lkm" type="number" min="0" max="200" value="5"> km</label>
 <label><input id="lm" type="number" min="0" max="999" step="50" value="0"> m</label>
-<button class="main" id="gen">Créer depuis ma position</button></div>
+<button class="main" id="gen">Aléatoire</button>
+<button id="three">Proposer 3 parcours</button></div>
 <div class="row"><button id="pick">Choisir un départ sur la carte</button>
 <label><input id="snap" type="checkbox" checked> Suivre les routes en traçant</label></div>
+<div class="row" id="choices"></div>
 <p id="msg" role="status">Ou touchez la carte pour tracer vous-même votre parcours.</p>
 <div id="map"></div>
 <p class="stats" id="stats"></p>
