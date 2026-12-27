@@ -1,0 +1,154 @@
+const $=id=>document.getElementById(id);
+const NAMES={1:'Récupération',2:'Échauffement',3:'Allure soutenue',5:'Effort intense'};
+function read(k){try{return JSON.parse(localStorage.getItem(k))||[]}catch(e){return[]}}
+function write(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert('Sauvegarde impossible sur ce navigateur.')}}
+let pts=[],blocks=[],map,line,dots,start=null,picking=false,hist=[],busy=false;
+function setStart(p){
+  start=p;picking=false;
+  $('gen').textContent=p?'Créer depuis le départ choisi':'Créer depuis ma position';
+}
+async function addPoint(p){
+  if(busy)return;
+  const last=pts[pts.length-1];
+  let seg=[p];
+  if(last&&$('snap').checked){
+    busy=true;say('Calcul du tracé…');
+    try{const r=await route([last,p],$('sport').value);seg=r.geometry.coordinates.map(q=>[q[1],q[0]]);say(r.fallback?'Profil indisponible : tracé vélo polyvalent utilisé.':'')}
+    catch(e){say('Itinéraire introuvable : point relié en ligne droite.')}
+    await wait(1100);busy=false;
+    if(pts[pts.length-1]!==last)return;
+  }
+  hist.push(pts.length);pts.push(...seg);draw();
+}
+const hm=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const km=p=>p.slice(1).reduce((s,q,i)=>s+L.latLng(p[i]).distanceTo(q),0)/1000;
+function draw(){
+  const d=window.L?km(pts):0,v=+$('speed').value;
+  $('stats').textContent=d.toFixed(2).replace('.',',')+' km, environ '+hm(v>0?d/v*60:0);
+  if(!map)return;
+  line.setLatLngs(pts);dots.clearLayers();
+  (pts.length>60?pts.slice(0,1):pts).forEach((p,i)=>L.circleMarker(p,{radius:6,color:'#000',fillColor:i?'#000':'#fff',fillOpacity:1}).addTo(dots));
+}
+if(window.L){
+  map=L.map('map').setView([46.6,2.4],6);
+  const osm='© OpenStreetMap';
+  const ign=L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{attribution:'© IGN',maxZoom:19}).addTo(map);
+  const trail=n=>L.tileLayer('https://tile.waymarkedtrails.org/'+n+'/{z}/{x}/{y}.png',{attribution:osm+', Waymarked Trails'});
+  L.control.layers({
+    'Routes et sentiers (IGN)':ign,
+    'Carte vélo (CyclOSM)':L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',{attribution:osm+', CyclOSM'}),
+    'Épurée noir et blanc':L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:osm+', © CARTO',className:'mono'})
+  },{'Itinéraires vélo balisés':trail('cycling'),'Itinéraires VTT balisés':trail('mtb')}).addTo(map);
+  line=L.polyline([],{color:'#000',weight:4}).addTo(map);
+  dots=L.layerGroup().addTo(map);
+  map.on('click',e=>{
+    const p=[e.latlng.lat,e.latlng.lng];
+    if(picking){pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
+    else addPoint(p);
+  });
+}else $('map').textContent='Carte indisponible : vérifiez votre connexion internet.';
+function list(el,key,label,load){
+  el.textContent='';
+  const items=read(key);
+  if(!items.length)el.textContent='Rien d’enregistré pour le moment.';
+  items.forEach((it,i)=>{
+    const li=document.createElement('li'),s=document.createElement('span'),a=document.createElement('button'),b=document.createElement('button'),g=document.createElement('span');
+    s.textContent=label(it);a.textContent='Ouvrir';b.textContent='Supprimer';
+    a.onclick=()=>load(it);
+    b.onclick=()=>{items.splice(i,1);write(key,items);refresh()};
+    g.append(a,' ',b);li.append(s,g);el.append(li);
+  });
+}
+function refresh(){
+  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
+  list($('sessions'),'sessions',s=>s.name+', '+hm(s.blocks.reduce((t,b)=>t+b.m,0)),s=>{blocks=s.blocks.slice();$('tname').value=s.name;drawT()});
+}
+function drawT(){
+  const total=blocks.reduce((t,b)=>t+b.m,0);
+  $('total').textContent='Durée totale : '+hm(total);
+  $('bars').textContent='';$('blocks').textContent='';
+  blocks.forEach((b,i)=>{
+    const bar=document.createElement('div');
+    bar.style.cssText='flex:'+b.m+';height:'+b.z*20+'%';$('bars').append(bar);
+    const li=document.createElement('li'),x=document.createElement('button');
+    li.textContent=NAMES[b.z]+', '+b.m+' min';x.textContent='Retirer';
+    x.onclick=()=>{blocks.splice(i,1);drawT()};li.append(x);$('blocks').append(li);
+  });
+}
+$('add').onclick=()=>{
+  const z=+$('kind').value,m=+$('mins').value,n=Math.min(30,Math.floor(+$('reps').value));
+  if(!(m>0&&n>0))return;
+  for(let i=0;i<n;i++){blocks.push({z,m});if(n>1&&z>2)blocks.push({z:1,m:Math.max(1,Math.round(m/2))})}
+  drawT();
+};
+function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({name,...data});write(key,a);refresh()}
+$('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
+$('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
+$('undo').onclick=()=>{if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
+$('clear').onclick=()=>{pts=[];hist=[];setStart(null);say('');draw()};
+$('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
+$('locate').onclick=()=>{if(map){setStart(null);map.locate({setView:true,maxZoom:15})}};
+$('pick').onclick=()=>{picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
+$('gpx').onclick=()=>{
+  if(pts.length<2)return alert('Posez au moins deux points.');
+  const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Cami" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')+'</trkseg></trk></gpx>';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='cami-parcours.gpx';a.click();
+};
+const say=t=>$('msg').textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function dest(p,d,a){return[p[0]+d*Math.cos(a)/111320,p[1]+d*Math.sin(a)/(111320*Math.cos(p[0]*Math.PI/180))]}
+async function route(w,sport){
+  if(sport==='run'){
+    const c=w.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';');
+    const j=await (await fetch('https://routing.openstreetmap.de/routed-foot/route/v1/driving/'+c+'?overview=full&geometries=geojson&continue_straight=false')).json();
+    if(j.code!=='Ok')throw new Error(j.code);
+    return j.routes[0];
+  }
+  const c=w.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join('|');
+  const get=async profile=>{
+    const r=await fetch('https://brouter.de/brouter?lonlats='+c+'&profile='+profile+'&alternativeidx=0&format=geojson');
+    if(!r.ok)throw new Error(r.status);
+    const f=(await r.json()).features[0];
+    return{distance:+f.properties['track-length'],geometry:f.geometry};
+  };
+  const wanted={road:'fastbike',gravel:'gravel',mtb:'mtb'}[sport]||'fastbike';
+  try{return await get(wanted)}
+  catch(e){if(wanted==='fastbike')throw e;const r=await get('trekking');r.fallback=true;return r}
+}
+async function makeLoop(start){
+  const target=(+$('lkm').value)*1000+(+$('lm').value);
+  if(!(target>=500&&target<=200000)){say('Choisissez une distance entre 500 m et 200 km.');return}
+  const profile=$('sport').value;
+  $('gen').disabled=true;say('Recherche d’une boucle…');
+  let best=null,r=target/(2*Math.PI*1.3),angle=Math.random()*2*Math.PI;
+  for(let i=0;i<6;i++){
+    try{
+      const c=dest(start,r,angle);
+      const w=[start,...[.5,1,1.5].map(k=>dest(c,r,angle+Math.PI+k*Math.PI)),start];
+      const res=await route(w,profile),err=Math.abs(res.distance-target);
+      if(!best||err<best.err)best={err,res};
+      if(err<target*.03)break;
+      r*=Math.min(1.6,Math.max(.6,target/res.distance));
+    }catch(e){angle+=1}
+    await wait(1100);
+  }
+  $('gen').disabled=false;
+  if(!best){say('Aucune boucle trouvée. Vérifiez la connexion puis réessayez.');return}
+  pts=best.res.geometry.coordinates.map(q=>[q[1],q[0]]);hist=[1];
+  draw();map.fitBounds(line.getBounds());
+  const diff=Math.round(best.res.distance-target);
+  say((best.res.fallback?'Profil vélo polyvalent utilisé. ':'')+'Boucle créée ('+(diff>0?'+':'')+diff+' m par rapport à votre demande). Relancez pour une autre proposition.');
+}
+$('gen').onclick=()=>{
+  if(!map||busy)return;
+  if(start)return makeLoop(start);
+  const fallback=()=>pts.length?makeLoop(pts[0]):say('Position indisponible : touchez la carte à votre point de départ, puis relancez.');
+  if(!navigator.geolocation)return fallback();
+  say('Localisation en cours…');
+  navigator.geolocation.getCurrentPosition(g=>makeLoop([g.coords.latitude,g.coords.longitude]),fallback,{enableHighAccuracy:true,timeout:10000});
+};
+$('speed').oninput=draw;
+$('sport').onchange=()=>{$('speed').value={run:10,road:25,gravel:20,mtb:15}[$('sport').value];draw()};
+function tab(t){$('route').hidden=t;$('train').hidden=!t;$('tabR').classList.toggle('on',!t);$('tabT').classList.toggle('on',t);if(!t&&map)map.invalidateSize()}
+$('tabR').onclick=()=>tab(false);$('tabT').onclick=()=>tab(true);
+draw();drawT();refresh();
