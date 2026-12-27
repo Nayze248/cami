@@ -40,12 +40,16 @@ li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-
 #train{max-width:900px;margin:auto;padding:20px 24px}
 #bars{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid #000}
 #bars div{background:#000;min-width:3px}
+#installhelp{flex-basis:100%;order:4;margin:0}
 [hidden]{display:none!important}
 @media(max-width:800px){
 header{padding:12px 16px;gap:10px}
 nav{order:3;flex-basis:100%}
 nav button{flex:1}
 #mine{margin-left:auto}
+header button{padding:0 12px}
+/* En dessous de 16px, l'iPhone zoome quand on touche un champ */
+input,select{font-size:16px}
 #route{display:flex;flex-direction:column;align-items:stretch}
 .stage{display:contents}
 .stage>*,aside{margin-left:16px;margin-right:16px}

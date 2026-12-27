@@ -138,10 +138,15 @@ $('ok').onclick=()=>{
   say('Départ validé. Touchez « Aléatoire », « Proposer 3 parcours » ou tracez sur la carte.');
 };
 $('pick').onclick=()=>{cancelPending();picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
-$('gpx').onclick=()=>{
+$('gpx').onclick=async()=>{
   if(pts.length<2)return alert('Posez au moins deux points.');
   const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Cami" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')+'</trkseg></trk></gpx>';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='cami-parcours.gpx';a.click();
+  const file=new File([x],'cami-parcours.gpx',{type:'application/gpx+xml'});
+  // Sur téléphone, le menu de partage permet d'envoyer le parcours vers une autre application.
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='cami-parcours.gpx';a.click();
 };
 const say=t=>$('msg').textContent=$('loadtext').textContent=t;
 const loading=on=>$('loader').hidden=!on;

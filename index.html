@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Jost:wght@400;500&display=swap">
+<link rel="stylesheet" href="lib/fonts/fonts.css">
 <title>Camí</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<meta name="description" content="Créez vos parcours de course et de vélo, et vos séances d’entraînement.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="Camí">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<script src="lib/leaflet.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +20,8 @@
 <h1>Camí</h1>
 <nav><button id="tabR" class="on">Parcours</button><button id="tabT">Entraînement</button></nav>
 <button id="mine">Mes parcours</button>
+<button id="install" hidden>Installer</button>
+<p id="installhelp" hidden>Pour installer Camí : touchez le bouton Partager du navigateur, puis « Sur l’écran d’accueil ».</p>
 </header>
 <main>
 <section id="route">
@@ -69,5 +77,6 @@
 </section>
 </main>
 <script src="app.js"></script>
+<script src="pwa.js"></script>
 </body>
 </html>
