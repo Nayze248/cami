@@ -2,7 +2,7 @@
 // Fichiers du site : version en ligne d'abord, copie locale si le réseau est absent ou lent.
 // lib/ et icons/ : copie locale d'abord. Si un fichier y change, augmenter le numéro de CACHE.
 const CACHE='cami-1';
-const FILES=['./','index.html','style.css','app.js','pwa.js','manifest.webmanifest',
+const FILES=['./','index.html','installation.html','style.css','app.js','pwa.js','manifest.webmanifest',
   'lib/leaflet.js','lib/leaflet.css','lib/images/layers.png','lib/images/layers-2x.png',
   'lib/fonts/fonts.css','lib/fonts/jost.woff2','lib/fonts/bodoni-moda.woff2',
   'icons/icon-192.png','icons/apple-touch-icon.png'];
