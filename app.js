@@ -95,7 +95,7 @@ async function goalClick(p){
     goal.a=p;clearChoices();pts=[p];hist=[];setStart(p);draw();
     say('Départ placé. Touchez maintenant l’arrivée.');return;
   }
-  const a=goal.a;busy=true;say('Calcul de l’itinéraire…');
+  const a=goal.a;busy=true;loading(true);say('Calcul de l’itinéraire…');
   try{
     const r=await route([a,p],$('sport').value);
     if(goal){
@@ -103,6 +103,7 @@ async function goalClick(p){
       say((r.fallback?'Profil vélo polyvalent utilisé. ':'')+'Itinéraire du départ à l’arrivée créé.');
     }
   }catch(e){say('Itinéraire introuvable : touchez une autre arrivée.')}
+  loading(false);
   await wait(1100);busy=false;
 }
 $('goal').onclick=()=>{
@@ -142,7 +143,8 @@ $('gpx').onclick=()=>{
   const x='<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Cami" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('')+'</trkseg></trk></gpx>';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download='cami-parcours.gpx';a.click();
 };
-const say=t=>$('msg').textContent=t;
+const say=t=>$('msg').textContent=$('loadtext').textContent=t;
+const loading=on=>$('loader').hidden=!on;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function dest(p,d,a){return[p[0]+d*Math.cos(a)/111320,p[1]+d*Math.sin(a)/(111320*Math.cos(p[0]*Math.PI/180))]}
 async function route(w,sport){
@@ -195,7 +197,7 @@ async function makeLoops(from,count){
   if(!(target>=500&&target<=200000)){say('Choisissez une distance entre 500 m et 200 km.');return}
   const key=[from[0].toFixed(3),from[1].toFixed(3),target,sport].join();
   if(key!==origin){clearChoices();origin=key}
-  busy=true;$('gen').disabled=$('three').disabled=true;
+  busy=true;$('gen').disabled=$('three').disabled=true;loading(true);
   const first=choices.length,base=Math.random()*2*Math.PI;
   let found=0,fallback=false;
   for(let n=0;n<count;n++){
@@ -205,7 +207,7 @@ async function makeLoops(from,count){
     found++;fallback=fallback||res.fallback;
     addChoice({pts:res.geometry.coordinates.map(q=>[q[1],q[0]]),distance:res.distance});
   }
-  busy=false;$('gen').disabled=$('three').disabled=false;
+  busy=false;$('gen').disabled=$('three').disabled=false;loading(false);
   if(!found){say('Aucune boucle trouvée. Vérifiez la connexion puis réessayez.');return}
   showChoice(first);
   say((fallback?'Profil vélo polyvalent utilisé. ':'')+(count>1?'Touchez un parcours pour l’afficher.':'Nouveau parcours affiché. Touchez à nouveau « Aléatoire » pour un autre.'));

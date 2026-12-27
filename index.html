@@ -37,7 +37,13 @@
 </aside>
 <div class="stage">
 <p id="msg" role="status">Choisissez un départ, ou touchez la carte pour tracer votre parcours.</p>
+<div class="mapbox">
 <div id="map"></div>
+<div id="loader" hidden>
+<svg viewBox="0 0 120 90" aria-hidden="true"><path class="ghost" d="M25 70L12 42L32 14L70 10L105 30L98 68L62 80Z"/><path class="trace" pathLength="100" d="M25 70L12 42L32 14L70 10L105 30L98 68L62 80Z"/><circle cx="25" cy="70" r="6"/></svg>
+<span id="loadtext" aria-hidden="true"></span>
+</div>
+</div>
 <div class="bar">
 <div class="row" id="choices"></div>
 <p class="stats" id="stats"></p>
