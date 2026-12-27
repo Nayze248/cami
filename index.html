@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400&family=Jost:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Jost:wght@400;500&display=swap">
 <title>Camí</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -12,34 +12,41 @@
 <body>
 <header>
 <h1>Camí</h1>
-<div class="row">
-<button id="tabR" class="on">Parcours</button><button id="tabT">Entraînement</button>
-<select id="sport" aria-label="Sport"><option value="run">Course à pied</option><option value="road">Vélo de route</option><option value="gravel">Gravel</option><option value="mtb">VTT</option></select>
-<label>Vitesse moyenne <input id="speed" type="number" min="1" max="60" step="0.5" value="10"> km/h</label>
-</div>
+<nav><button id="tabR" class="on">Parcours</button><button id="tabT">Entraînement</button></nav>
+<button id="mine">Mes parcours</button>
 </header>
 <main>
 <section id="route">
-<div class="row"><span>Boucle de</span>
-<label><input id="lkm" type="number" min="0" max="200" value="5"> km</label>
-<label><input id="lm" type="number" min="0" max="999" step="50" value="0"> m</label>
-<button class="main" id="gen">Aléatoire</button>
-<button id="three">Proposer 3 parcours</button></div>
-<div class="row"><button id="pick">Choisir un départ sur la carte</button>
-<button id="here">Partir de ma position</button>
+<aside>
+<h2>Sport</h2>
+<div class="grid" id="sports"><button data-s="run" class="on">Course</button><button data-s="road">Vélo route</button><button data-s="gravel">Gravel</button><button data-s="mtb">VTT</button></div>
+<select id="sport" aria-label="Sport" hidden><option value="run">Course à pied</option><option value="road">Vélo de route</option><option value="gravel">Gravel</option><option value="mtb">VTT</option></select>
+<h2>Point de départ</h2>
+<div class="grid"><button id="here">Ma position</button><button id="pick">Sur la carte</button></div>
 <button id="goal">Départ et arrivée</button>
-<label><input id="snap" type="checkbox" checked> Suivre les routes en traçant</label></div>
 <div class="row" id="confirm" hidden><span id="where"></span>
 <button class="main" id="ok">Valider ce départ</button><button id="cancel">Annuler</button></div>
-<div class="row" id="choices"></div>
-<p id="msg" role="status">Ou touchez la carte pour tracer vous-même votre parcours.</p>
+<h2>Distance de la boucle</h2>
+<div class="dist"><button id="less" aria-label="Un kilomètre de moins">−</button>
+<label><input id="lkm" type="number" min="0" max="200" value="5"> km</label>
+<label><input id="lm" type="number" min="0" max="999" step="50" value="0"> m</label>
+<button id="more" aria-label="Un kilomètre de plus">+</button></div>
+<button class="main big" id="three">Proposer 3 parcours</button>
+<button class="big" id="gen">Parcours aléatoire</button>
+<label>Vitesse moyenne <input id="speed" type="number" min="1" max="60" step="0.5" value="10"> km/h</label>
+</aside>
+<div class="stage">
+<p id="msg" role="status">Choisissez un départ, ou touchez la carte pour tracer votre parcours.</p>
 <div id="map"></div>
+<div class="bar">
+<div class="row" id="choices"></div>
 <p class="stats" id="stats"></p>
-<div class="row">
-<button id="undo">Retirer le dernier point</button><button id="loop">Revenir au départ</button><button id="clear">Effacer</button>
+<div class="row"><input id="rname" placeholder="Nom du parcours"><button class="main" id="saveR">Enregistrer</button><button id="gpx">Exporter GPX</button></div>
+<div class="row"><button id="undo">Retirer le dernier point</button><button id="loop">Revenir au départ</button><button id="clear">Effacer</button>
+<label><input id="snap" type="checkbox" checked> Suivre les routes</label></div>
 </div>
-<div class="row"><input id="rname" placeholder="Nom du parcours"><button class="main" id="saveR">Enregistrer</button><button id="gpx">Exporter en GPX</button></div>
-<h2>Mes parcours</h2><ul id="routes"></ul>
+<h2 id="saved">Mes parcours</h2><ul id="routes"></ul>
+</div>
 </section>
 <section id="train" hidden>
 <div class="row">

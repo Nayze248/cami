@@ -62,7 +62,7 @@ function list(el,key,label,load){
   });
 }
 function refresh(){
-  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
+  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;syncSport();$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
   list($('sessions'),'sessions',s=>s.name+', '+hm(s.blocks.reduce((t,b)=>t+b.m,0)),s=>{blocks=s.blocks.slice();$('tname').value=s.name;drawT()});
 }
 function drawT(){
@@ -223,7 +223,13 @@ function loops(count){
 $('gen').onclick=()=>loops(1);
 $('three').onclick=()=>loops(3);
 $('speed').oninput=draw;
-$('sport').onchange=()=>{$('speed').value={run:10,road:25,gravel:20,mtb:15}[$('sport').value];draw()};
+const sportButtons=[...$('sports').children];
+function syncSport(){sportButtons.forEach(b=>{const on=b.dataset.s===$('sport').value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+sportButtons.forEach(b=>b.onclick=()=>{if(busy)return;$('sport').value=b.dataset.s;$('sport').onchange()});
+const stepKm=d=>$('lkm').value=Math.min(200,Math.max(0,(+$('lkm').value||0)+d));
+$('less').onclick=()=>stepKm(-1);$('more').onclick=()=>stepKm(1);
+$('mine').onclick=()=>{tab(false);$('saved').scrollIntoView({behavior:'smooth'})};
+$('sport').onchange=()=>{syncSport();$('speed').value={run:10,road:25,gravel:20,mtb:15}[$('sport').value];draw()};
 function tab(t){$('route').hidden=t;$('train').hidden=!t;$('tabR').classList.toggle('on',!t);$('tabT').classList.toggle('on',t);if(!t&&map)map.invalidateSize()}
 $('tabR').onclick=()=>tab(false);$('tabT').onclick=()=>tab(true);
 draw();drawT();refresh();

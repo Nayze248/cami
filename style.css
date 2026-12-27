@@ -1,36 +1,48 @@
-:root{color-scheme:light;--bg:#fff;--ink:#000;--line:#e8e8e8;--mute:#666}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.6 Jost,system-ui,sans-serif}
-header,main{max-width:1040px;margin:auto;padding:20px}
-header{border-bottom:1px solid var(--ink)}
-h1{margin:12px 0 20px;font:400 clamp(2.4rem,7vw,4.2rem)/1.05 "Bodoni Moda",Didot,serif}
-h2{font:400 1.6rem "Bodoni Moda",Didot,serif;margin:36px 0 8px}
-button,input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:10px 16px;max-width:100%}
+:root{color-scheme:light}
+body{margin:0;background:#fff;color:#000;font:400 15px/1.5 Jost,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;padding:14px 24px;border-bottom:1px solid #ddd}
+h1{margin:0;font:500 34px/1.2 "Bodoni Moda",Didot,serif}
+nav{display:flex;gap:8px;flex:1}
+h2{font-size:15px;font-weight:500;margin:8px 0 0}
+button,input,select{font:500 15px Jost,system-ui,sans-serif;color:#000;background:#fff;border:1.5px solid #000;border-radius:10px;min-height:48px;padding:0 14px;max-width:100%}
 button{cursor:pointer}
-button:hover{border-color:var(--ink)}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-button.on,button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
-#map{height:60vh;min-height:320px;border:1px solid var(--ink);color:#000;background:#eee}
+button:hover{background:#eee}
+:focus-visible{outline:3px solid #000;outline-offset:2px}
+button.on,button.main{background:#000;color:#fff}
+button.main:hover{background:#222}
+button:disabled{opacity:.45;cursor:wait}
+input[type=number]{width:76px}
+input[type=checkbox]{min-height:0;accent-color:#000}
+#route{display:grid;grid-template-columns:380px minmax(0,1fr);align-items:start}
+aside{display:flex;flex-direction:column;gap:12px;padding:20px 24px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dist{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.dist button{width:48px;padding:0;font-size:22px}
+.big{min-height:56px;font-size:17px}
+.stage{min-width:0;padding:16px 24px;border-left:1px solid #ddd}
+#msg{margin:0 0 10px}
+#map{height:calc(100vh - 300px);min-height:380px;border:1px solid #000;border-radius:14px;background:#eee}
 .mono{filter:grayscale(1) contrast(1.1)}
-.stats{font:400 2rem "Bodoni Moda",Didot,serif;border-bottom:1px solid var(--line);padding-bottom:14px}
-ul{list-style:none;padding:0;color:var(--mute)}
-li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
-li>span:first-child{color:var(--ink)}
-input[type=number]{width:90px}
-#bars{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--ink)}
-#bars div{background:var(--ink);min-width:3px}
+.bar{margin-top:12px;padding:6px 14px;border:1px solid #000;border-radius:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.stats{margin:8px 0;font:500 28px "Bodoni Moda",Didot,serif}
+ul{list-style:none;padding:0}
+li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #ddd}
+#train{max-width:900px;margin:auto;padding:20px 24px}
+#bars{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid #000}
+#bars div{background:#000;min-width:3px}
 [hidden]{display:none!important}
-header{border:0;padding-top:32px}
-h1{font-size:clamp(2rem,5vw,3rem)}
-button,input,select{border-color:transparent;border-bottom-color:var(--line)}
-button:hover{border-color:transparent;border-bottom-color:var(--ink)}
-button.on{background:#fff;color:#000;border-bottom:2px solid #000}
-button.main{border-color:#000}
-button.main:hover{background:#000}
-#map{border-color:var(--line)}
-.stats{border:0}
-h2{margin-top:56px}
-
-/* Cadre de la carte */
-#map{margin:20px 11px;border:1px solid #000;box-shadow:0 0 0 10px #fff,0 0 0 11px #000}
+@media(max-width:800px){
+header{padding:12px 16px;gap:10px}
+nav{order:3;flex-basis:100%}
+nav button{flex:1}
+#mine{margin-left:auto}
+#route{display:flex;flex-direction:column;align-items:stretch}
+.stage{display:contents}
+.stage>*,aside{margin-left:16px;margin-right:16px}
+#map{order:-2;height:45vh;min-height:300px;margin-top:12px}
+#msg{order:-1;margin:8px 16px 0}
+aside{order:0;padding:4px 0}
+.bar,#saved,#routes{order:1}
+}
