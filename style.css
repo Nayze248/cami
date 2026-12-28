@@ -22,6 +22,16 @@ aside{display:flex;flex-direction:column;gap:12px;padding:20px 24px}
 .big{min-height:56px;font-size:17px}
 .stage{min-width:0;padding:16px 24px;border-left:1px solid #ddd}
 #msg{margin:0 0 10px}
+#search{position:relative;margin-bottom:10px}
+.find{display:flex;gap:8px}
+#q{flex:1;min-width:0}
+#found{position:absolute;z-index:1100;top:54px;left:0;right:0;max-height:min(360px,55vh);overflow:auto;border:1.5px solid #000;border-radius:10px;background:#fff}
+#found button{display:block;width:100%;border:0;border-bottom:1px solid #ddd;border-radius:0;padding:8px 14px;text-align:left}
+#found button:focus-visible{outline-offset:-3px}
+#found small{display:block;font-weight:400;font-size:14px;color:#555}
+#found p{margin:0;padding:8px 14px;font-size:14px;color:#555}
+#placename{flex:1 1 200px;font-weight:500}
+@media(max-width:800px){#placename{flex-basis:100%}}
 #map{height:calc(100vh - 300px);min-height:380px;border:1px solid #000;border-radius:14px;background:#eee}
 .mapbox{position:relative}
 #loader{position:absolute;inset:1px;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;background:rgba(255,255,255,.85);border-radius:14px;font-weight:500}
@@ -88,6 +98,7 @@ input,select{font-size:16px}
 #route{display:flex;flex-direction:column;align-items:stretch}
 .stage{display:contents}
 .stage>*,aside{margin-left:16px;margin-right:16px}
+#search{order:-3;margin-top:12px;margin-bottom:0}
 .mapbox{order:-2;margin-top:12px}
 #map{height:45vh;min-height:300px}
 #msg{order:-1;margin:8px 16px 0}

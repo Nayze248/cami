@@ -45,7 +45,7 @@ if(window.L){
     if(busy)return;
     if(goal){goalClick(p);return}
     cancelPending();
-    if(picking){clearChoices();pts=[p];hist=[];setStart(p);say('Départ placé. Tracez votre parcours ou créez une boucle.');draw()}
+    if(picking||arrival)startAt(p,'Départ placé. Tracez votre parcours ou créez une boucle.');
     else addPoint(p);
   });
 }else $('map').textContent='Carte indisponible : vérifiez votre connexion internet.';
@@ -62,7 +62,7 @@ function list(el,key,label,load){
   });
 }
 function refresh(){
-  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;syncSport();$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
+  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{cancelPending();closePlace();clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;syncSport();$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
   list($('sessions'),'sessions',s=>s.name+', '+hm(s.blocks.reduce((t,b)=>t+b.m,0)),s=>{blocks=s.blocks.slice();$('tname').value=s.name;drawT()});
 }
 function drawT(){
@@ -87,9 +87,15 @@ function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({
 $('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
 $('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
 $('undo').onclick=()=>{cancelPending();if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
-$('clear').onclick=()=>{cancelPending();clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
+$('clear').onclick=()=>{cancelPending();closePlace();clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
 $('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
-let pending=null,goal=null;
+let pending=null,goal=null,arrival=null,pin=null;
+// Place le départ ; si une arrivée a été choisie dans la recherche, calcule l'itinéraire.
+function startAt(p,text){
+  const b=arrival;
+  cancelPending();closePlace();clearChoices();pts=[p];hist=[];setStart(p);draw();say(text);
+  if(b){goal={a:p};goalClick(b)}
+}
 async function goalClick(p){
   if(!goal.a){
     goal.a=p;clearChoices();pts=[p];hist=[];setStart(p);draw();
@@ -108,7 +114,7 @@ async function goalClick(p){
 }
 $('goal').onclick=()=>{
   if(!map||busy)return;
-  cancelPending();picking=false;
+  cancelPending();closePlace();picking=false;
   goal={a:pts.length===1?pts[0]:null};
   say(goal.a?'Touchez l’arrivée sur la carte.':'Touchez le départ sur la carte.');
 };
@@ -134,8 +140,7 @@ $('cancel').onclick=()=>{cancelPending();say('Position non retenue.')};
 $('ok').onclick=()=>{
   if(!pending||busy)return;
   const p=pending.p;
-  cancelPending();clearChoices();pts=[p];hist=[];setStart(p);draw();
-  say('Départ validé. Touchez « Aléatoire », « Proposer 3 parcours » ou tracez sur la carte.');
+  startAt(p,'Départ validé. Touchez « Aléatoire », « Proposer 3 parcours » ou tracez sur la carte.');
 };
 $('pick').onclick=()=>{cancelPending();picking=true;say('Touchez la carte à l’endroit du départ (le tracé actuel sera remplacé).')};
 $('gpx').onclick=async()=>{
@@ -219,7 +224,7 @@ async function makeLoops(from,count){
 }
 function loops(count){
   if(!map||busy)return;
-  cancelPending();
+  cancelPending();closePlace();
   const from=start||pts[0];
   if(from){setStart(from);return makeLoops(from,count)}
   const fallback=()=>say('Position indisponible : choisissez un départ sur la carte, puis relancez.');
@@ -227,6 +232,95 @@ function loops(count){
   say('Localisation en cours…');
   navigator.geolocation.getCurrentPosition(g=>{if(!busy)makeLoops([g.coords.latitude,g.coords.longitude],count)},fallback,{enableHighAccuracy:true,timeout:10000});
 }
+// Recherche : adresses et lieux de France (IGN) pendant la saisie, monde entier (OpenStreetMap) à la demande.
+// Nominatim interdit les suggestions pendant la saisie : ne l'appeler que sur un geste de l'utilisateur.
+let typing=0,asked=0;
+function coords(t){
+  t=t.trim().toUpperCase().replace(/[′’]/g,"'").replace(/[″”“]|''/g,'"').replace(/([NSEWO])(?=[-\d])/g,'$1 ');
+  if(!/[.,]|°|[NSEWO]/.test(t))return null;
+  const n='([NSEWO]?)\\s*([-+]?\\d{1,3}(?:[.,]\\d+)?)\\s*°?\\s*(?:(\\d{1,2}(?:[.,]\\d+)?)\\s*\')?\\s*(?:(\\d{1,2}(?:[.,]\\d+)?)\\s*")?\\s*([NSEWO]?)';
+  const m=t.match(new RegExp('^'+n+'[\\s,;]+'+n+'$'));
+  if(!m)return null;
+  if(m[1]&&m[5]&&!m[6])m[6]=m[5]; // « N 42.5 W 2.5 » : la lettre précède le nombre
+  const num=x=>+(x||'0').replace(',','.');
+  const read=i=>{const h=m[i]||m[i+4],v=Math.abs(num(m[i+1]))+num(m[i+2])/60+num(m[i+3])/3600;return{h,v:/^-/.test(m[i+1])||/[SWO]/.test(h||'-')?-v:v}};
+  let a=read(1),b=read(6);
+  if(/[EWO]/.test(a.h||'-')||/[NS]/.test(b.h||'-'))[a,b]=[b,a];
+  return Math.abs(a.v)<=90&&Math.abs(b.v)<=180?[a.v,b.v]:null;
+}
+async function searchFrance(q){
+  const r=await fetch('https://data.geopf.fr/geocodage/search?index=address,poi&limit=8&q='+encodeURIComponent(q.slice(0,200)));
+  if(!r.ok)throw new Error(r.status);
+  const seen=new Set(),one=x=>[].concat(x||'')[0];
+  return(await r.json()).features.map(f=>{
+    const o=f.properties,code=one(o.postcode),town=o.type==='municipality'||[].concat(o.category||[]).includes('commune');
+    return{name:one(o.label||o.toponym||o.name),info:o.context||[code,one(o.city)].filter(Boolean).join(' '),code,p:[f.geometry.coordinates[1],f.geometry.coordinates[0]],zoom:town?13:16};
+  }).filter(x=>{const k=x.name+x.code;return x.name&&!seen.has(k)&&seen.add(k)}).slice(0,6);
+}
+async function searchWorld(q){
+  const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=fr&q='+encodeURIComponent(q));
+  if(!r.ok)throw new Error(r.status);
+  return(await r.json()).map(x=>{
+    const [name,...rest]=x.display_name.split(', '),b=x.boundingbox.map(Number);
+    return{name,info:rest.join(', '),p:[+x.lat,+x.lon],box:[[b[0],b[2]],[b[1],b[3]]]};
+  });
+}
+function showFound(items,q,world,note,source=world?'© OpenStreetMap':'IGN, Base Adresse Nationale'){
+  const el=$('found');el.textContent='';
+  const row=(name,info,go)=>{
+    const b=document.createElement('button'),s=document.createElement('small');
+    b.type='button';b.textContent=name;s.textContent=info;b.append(s);b.onclick=go;el.append(b);
+  };
+  items.forEach(x=>row(x.name,x.info,()=>openPlace(x)));
+  if(note||!items.length){const p=document.createElement('p');p.setAttribute('role','status');p.textContent=note||'Aucun lieu trouvé.';el.append(p)}
+  if(!world)row('Chercher « '+q+' » dans le monde entier','OpenStreetMap',()=>search(q,true));
+  if(source){const c=document.createElement('p');c.textContent='Source : '+source;el.append(c)}
+  el.hidden=false;
+}
+async function search(q,world){
+  clearTimeout(typing);
+  const id=++asked,p=coords(q);
+  if(p)return showFound([{name:p.map(v=>v.toFixed(5)).join(', '),info:'Coordonnées GPS (latitude, longitude)',p,zoom:16}],q,true,'','');
+  let items=[],note='';
+  try{items=await(world?searchWorld:searchFrance)(q)}
+  catch(e){note=navigator.onLine?'Recherche indisponible pour le moment. Réessayez.':'La recherche demande une connexion internet.'}
+  if(id===asked)showFound(items,q,world,note);
+}
+function closeFound(){clearTimeout(typing);asked++;$('found').hidden=true}
+function closePlace(){arrival=null;closeFound();$('place').hidden=true;if(pin){pin.remove();pin=null}}
+let place=null;
+function openPlace(x){
+  if(!map||busy)return;
+  const b=arrival;
+  closePlace();arrival=b;place=x.p;$('q').value=x.name;$('q').blur();
+  pin=L.circleMarker(x.p,{radius:9,color:'#000',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(map);
+  if(x.box)map.fitBounds(x.box,{maxZoom:16});else map.setView(x.p,x.zoom);
+  $('placename').textContent=x.name;$('to').hidden=false;$('place').hidden=false;
+  say(b?'Touchez « Partir d’ici » pour rejoindre l’arrivée choisie.':pts.length>1?'« Partir d’ici » remplace le tracé actuel.':'Choisissez ce lieu comme départ ou comme arrivée.');
+}
+$('q').oninput=()=>{
+  closeFound();
+  const q=$('q').value.trim();
+  if(q.length>2)typing=setTimeout(()=>search(q),350);
+};
+$('search').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').blur();search(q)}};
+$('search').onkeydown=e=>{if(e.key==='Escape')closeFound()};
+document.addEventListener('click',e=>{if(!$('search').contains(e.target))closeFound()});
+$('closeplace').onclick=()=>{closePlace();say('')};
+$('from').onclick=()=>{
+  if(busy)return;
+  // Mode « Départ et arrivée » en attente du départ : garder ce mode.
+  if(goal&&!goal.a){const p=place;closePlace();return goalClick(p)}
+  startAt(place,'Départ placé. Tracez votre parcours ou créez une boucle.');
+};
+$('to').onclick=()=>{
+  if(busy)return;
+  const a=(goal&&goal.a)||start||pts[0];
+  arrival=place;
+  if(a)return startAt(a,'');
+  cancelPending();$('placename').textContent='Arrivée : '+$('q').value;$('to').hidden=true;
+  say('Arrivée retenue. Cherchez le départ, touchez-le sur la carte ou utilisez « Ma position ».');
+};
 $('gen').onclick=()=>loops(1);
 $('three').onclick=()=>loops(3);
 $('speed').oninput=draw;
