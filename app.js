@@ -21,8 +21,14 @@ async function addPoint(p){
 }
 const hm=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const km=p=>p.slice(1).reduce((s,q,i)=>s+L.latLng(p[i]).distanceTo(q),0)/1000;
+// Vitesse en km/h : tirée du temps au kilomètre pour la course, saisie directement pour le vélo.
+function kmh(){
+  if($('sport').value!=='run')return +$('speed').value;
+  const s=+$('pmin').value*60+ +$('psec').value;
+  return s>0?3600/s:0;
+}
 function draw(){
-  const d=window.L?km(pts):0,v=+$('speed').value;
+  const d=window.L?km(pts):0,v=kmh();
   $('stats').textContent=d.toFixed(2).replace('.',',')+' km, environ '+hm(v>0?d/v*60:0);
   if(!map)return;
   line.setLatLngs(pts);dots.clearLayers();
@@ -62,7 +68,7 @@ function list(el,key,label,load){
   });
 }
 function refresh(){
-  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{cancelPending();closePlace();clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;syncSport();$('rname').value=r.name;draw();if(map&&pts.length)map.fitBounds(pts)});
+  list($('routes'),'routes',r=>r.name+({run:' (course)',road:' (route)',gravel:' (gravel)',mtb:' (VTT)'}[r.sport]||' (vélo)'),r=>{cancelPending();closePlace();clearChoices();pts=r.pts.slice();hist=[];setStart(null);$('sport').value=r.sport==='bike'?'road':r.sport;$('sport').onchange();$('rname').value=r.name;if(map&&pts.length)map.fitBounds(pts)});
   list($('sessions'),'sessions',s=>s.name+', '+hm(s.blocks.reduce((t,b)=>t+b.m,0)),s=>{blocks=s.blocks.slice();$('tname').value=s.name;drawT()});
 }
 function drawT(){
@@ -339,14 +345,17 @@ $('to').onclick=()=>{
 };
 $('gen').onclick=()=>loops(1);
 $('three').onclick=()=>loops(3);
-$('speed').oninput=draw;
+$('speed').oninput=$('pmin').oninput=$('psec').oninput=draw;
 const sportButtons=[...$('sports').children];
-function syncSport(){sportButtons.forEach(b=>{const on=b.dataset.s===$('sport').value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)})}
+function syncSport(){
+  const run=$('sport').value==='run';$('pace').hidden=!run;$('speedbox').hidden=run;
+  sportButtons.forEach(b=>{const on=b.dataset.s===$('sport').value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+}
 sportButtons.forEach(b=>b.onclick=()=>{if(busy)return;$('sport').value=b.dataset.s;$('sport').onchange()});
 const stepKm=d=>$('lkm').value=Math.min(200,Math.max(0,(+$('lkm').value||0)+d));
 $('less').onclick=()=>stepKm(-1);$('more').onclick=()=>stepKm(1);
 $('mine').onclick=()=>{tab(false);$('saved').scrollIntoView({behavior:'smooth'})};
-$('sport').onchange=()=>{syncSport();$('speed').value={run:10,road:25,gravel:20,mtb:15}[$('sport').value];draw()};
+$('sport').onchange=()=>{syncSport();$('speed').value={road:25,gravel:20,mtb:15}[$('sport').value]||25;draw()};
 function tab(t){$('route').hidden=t;$('train').hidden=!t;$('tabR').classList.toggle('on',!t);$('tabT').classList.toggle('on',t);if(!t&&map)map.invalidateSize()}
 $('tabR').onclick=()=>tab(false);$('tabT').onclick=()=>tab(true);
 draw();drawT();refresh();
