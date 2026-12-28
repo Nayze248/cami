@@ -87,7 +87,7 @@ function save(key,name,data){const a=read(key).filter(x=>x.name!==name);a.push({
 $('saveR').onclick=()=>pts.length>1?save('routes',$('rname').value.trim()||'Parcours sans nom',{pts,sport:$('sport').value}):alert('Posez au moins deux points.');
 $('saveT').onclick=()=>blocks.length?save('sessions',$('tname').value.trim()||'Séance sans nom',{blocks}):alert('Ajoutez au moins un bloc.');
 $('undo').onclick=()=>{cancelPending();if(hist.length)pts.length=hist.pop();else pts.pop();if(!pts.length)setStart(null);draw()};
-$('clear').onclick=()=>{cancelPending();closePlace();clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
+$('clear').onclick=()=>{cancelPending();closePlace();$('q').value='';clearChoices();pts=[];hist=[];setStart(null);say('');draw()};
 $('loop').onclick=()=>{if(pts.length>1)addPoint(pts[0])};
 let pending=null,goal=null,arrival=null,pin=null;
 // Place le départ ; si une arrivée a été choisie dans la recherche, calcule l'itinéraire.
@@ -114,6 +114,7 @@ async function goalClick(p){
 }
 $('goal').onclick=()=>{
   if(!map||busy)return;
+  if(placeOpen()){arrival=null;startAt(place,'')}
   cancelPending();closePlace();picking=false;
   goal={a:pts.length===1?pts[0]:null};
   say(goal.a?'Touchez l’arrivée sur la carte.':'Touchez le départ sur la carte.');
@@ -224,13 +225,25 @@ async function makeLoops(from,count){
 }
 function loops(count){
   if(!map||busy)return;
+  if(typed){
+    // Adresse écrite mais pas choisie : ne pas partir d'ailleurs sans prévenir.
+    say('Choisissez d’abord votre adresse dans la liste, puis relancez.');
+    $('search').scrollIntoView({block:'nearest'});
+    return void setTimeout(search,0,$('q').value.trim());
+  }
+  if(placeOpen()){arrival=null;startAt(place,'')}
   cancelPending();closePlace();
   const from=start||pts[0];
   if(from){setStart(from);return makeLoops(from,count)}
   const fallback=()=>say('Position indisponible : choisissez un départ sur la carte, puis relancez.');
   if(!navigator.geolocation)return fallback();
   say('Localisation en cours…');
-  navigator.geolocation.getCurrentPosition(g=>{if(!busy)makeLoops([g.coords.latitude,g.coords.longitude],count)},fallback,{enableHighAccuracy:true,timeout:10000});
+  navigator.geolocation.getCurrentPosition(g=>{
+    if(busy)return;
+    // Un ordinateur sans GPS peut se situer dans une autre ville.
+    if(g.coords.accuracy>1000)return say('Position trop imprécise (à environ '+Math.round(g.coords.accuracy/1000)+' km près) : cherchez une adresse ou choisissez un départ sur la carte.');
+    makeLoops([g.coords.latitude,g.coords.longitude],count);
+  },fallback,{enableHighAccuracy:true,timeout:10000});
 }
 // Recherche : adresses et lieux de France (IGN) pendant la saisie, monde entier (OpenStreetMap) à la demande.
 // Nominatim interdit les suggestions pendant la saisie : ne l'appeler que sur un geste de l'utilisateur.
@@ -287,8 +300,10 @@ async function search(q,world){
   if(id===asked)showFound(items,q,world,note);
 }
 function closeFound(){clearTimeout(typing);asked++;$('found').hidden=true}
-function closePlace(){arrival=null;closeFound();$('place').hidden=true;if(pin){pin.remove();pin=null}}
-let place=null;
+function closePlace(){arrival=null;typed=false;closeFound();$('place').hidden=true;if(pin){pin.remove();pin=null}}
+// typed : texte écrit sans lieu choisi. placeOpen : lieu trouvé, pas encore utilisé.
+let place=null,typed=false;
+const placeOpen=()=>!$('place').hidden&&!$('to').hidden;
 function openPlace(x){
   if(!map||busy)return;
   const b=arrival;
@@ -296,11 +311,12 @@ function openPlace(x){
   pin=L.circleMarker(x.p,{radius:9,color:'#000',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(map);
   if(x.box)map.fitBounds(x.box,{maxZoom:16});else map.setView(x.p,x.zoom);
   $('placename').textContent=x.name;$('to').hidden=false;$('place').hidden=false;
-  say(b?'Touchez « Partir d’ici » pour rejoindre l’arrivée choisie.':pts.length>1?'« Partir d’ici » remplace le tracé actuel.':'Choisissez ce lieu comme départ ou comme arrivée.');
+  say(b?'Touchez « Partir d’ici » pour rejoindre l’arrivée choisie.':pts.length>1?'« Partir d’ici » remplace le tracé actuel.':'Lancez vos parcours depuis ce lieu, ou choisissez-le comme arrivée.');
 }
 $('q').oninput=()=>{
   closeFound();
   const q=$('q').value.trim();
+  typed=!!q;
   if(q.length>2)typing=setTimeout(()=>search(q),350);
 };
 $('search').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(q){$('q').blur();search(q)}};
